@@ -1,0 +1,72 @@
+# The whole system on one machine: Postgres, the API (which also serves the web app),
+# the outbox worker, and the vendor stand-ins. Host ports can be overridden.
+name: roofcfg
+
+x-app: &app
+  build: .
+  image: roof-configurator:local
+  restart: unless-stopped
+
+x-env: &env
+  ROOF_DATABASE_URL: postgres://roof:roof@db:5432/roof
+  ROOF_API_PORT: "8380"
+  # Where vendors send webhooks (inside the Compose network).
+  ROOF_PUBLIC_API_URL: http://api:8380
+  # Where the homeowner's browser comes back to after signing or paying.
+  ROOF_PUBLIC_WEB_URL: http://localhost:${ROOF_API_PORT:-8380}
+  ROOF_VENDOR_URL: http://vendors:8381
+  ROOF_ADMIN_TOKEN: ${ROOF_ADMIN_TOKEN:-local-admin-token}
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: roof
+      POSTGRES_PASSWORD: roof
+      POSTGRES_DB: roof
+    ports: ["${ROOF_DB_PORT:-5662}:5432"]
+    volumes: [roofdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U roof"]
+      interval: 3s
+      retries: 30
+
+  vendors:
+    <<: *app
+    command: ["node", "dist/sandbox/main.js"]
+    environment:
+      ROOF_SANDBOX_PORT: "8381"
+      ROOF_SANDBOX_PUBLIC_URL: http://localhost:${ROOF_VENDOR_PORT:-8381}
+      ROOF_SANDBOX_WEBHOOK_URL: http://api:8380
+      ROOF_SANDBOX_INSTANT_DELAY_MS: "3000"
+      ROOF_SANDBOX_REPORT_DELAY_MS: "8000"
+    ports: ["${ROOF_VENDOR_PORT:-8381}:8381"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8381/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      retries: 30
+
+  api:
+    <<: *app
+    # Migrate and seed (both idempotent), then serve the API and the web app.
+    command: ["sh", "-c", "node dist/cli.js seed && node dist/api/main.js"]
+    environment: *env
+    ports: ["${ROOF_API_PORT:-8380}:8380"]
+    depends_on:
+      db: { condition: service_healthy }
+      vendors: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8380/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      retries: 40
+      start_period: 60s
+
+  worker:
+    <<: *app
+    command: ["node", "dist/worker/main.js"]
+    environment: *env
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  roofdata:

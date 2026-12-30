@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: roof
+          POSTGRES_PASSWORD: roof
+          POSTGRES_DB: roof_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U roof" --health-interval 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://roof:roof@localhost:5432/roof_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Tests (real Postgres, vendor stand-ins in process)
+        run: npx vitest run
+      - name: Web build
+        run: npx vite build
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Bring up the stack (migrates and seeds on first start)
+        run: docker compose up -d --build --wait
+      - run: scripts/smoke.sh
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 200
