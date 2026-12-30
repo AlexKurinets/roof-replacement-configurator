@@ -130,6 +130,14 @@ describe("price", () => {
     expect(q.depositCents).toBe(GOLDEN_DEPOSIT);
   });
 
+  it("pins golden quotes for a metal roof and a steep two-story roof in another market", () => {
+    const metal = price({ s: { system: "metal", productCode: "tamsin_standing_seam", colorCode: "charcoal", underlaymentCode: "und_hightemp_metal", accessories: [], warrantyCode: "tamsin_weathertight" } });
+    expect(metal.totalCents).toBe(GOLDEN_METAL);
+    const steep: RoofMeasurement = { ...hipRoof, facets: [{ areaSqFt: 1800, pitchRise: 8 }, { areaSqFt: 600, pitchRise: 12 }], valleysFt: 60, wallFlashingFt: 24, stories: 2 };
+    const gulf = price({ m: steep, market: "gulf", a: { ...answers, layersToRemove: 2, softSpots: "some", chimneys: 1 }, s: { ...shingle, productCode: "wrenfield_impact", colorCode: "pewter", warrantyCode: "wrenfield_premier" } });
+    expect(gulf.totalCents).toBe(GOLDEN_STEEP_GULF);
+  });
+
   it("charges the market minimum on a small roof", () => {
     const tiny: RoofMeasurement = { ...hipRoof, facets: [{ areaSqFt: 300, pitchRise: 5 }], eavesFt: 60, hipsFt: 0, ridgesFt: 20 };
     const q = price({ m: tiny });
@@ -238,3 +246,5 @@ describe("selection rules", () => {
 // Pinned from the seed price book; change these only when a pricing change is intended.
 const GOLDEN_TOTAL = 1_566_293;
 const GOLDEN_DEPOSIT = 157_000;
+const GOLDEN_METAL = 3_811_077;
+const GOLDEN_STEEP_GULF = 2_197_586;

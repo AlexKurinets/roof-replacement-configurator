@@ -66,6 +66,10 @@ describe("homeowner flow", () => {
     await s.vendor("/_control/eagleview/deliver", {});
     const measured = await s.get(`/api/leads/${id}`);
     expect(measured.body.measurement.status).toBe("ready");
+    // EagleView delivering the same callback again changes nothing.
+    const order = (await s.vendor("/_control/state")).orders.find((o: any) => o.reference === id);
+    expect((await s.vendor(`/_control/eagleview/${order.orderId}/redeliver`, {})).status).toBe(200);
+    expect((await s.db.query("select count(*)::int as n from webhook_inbox where event_id = $1", [`ev_${order.orderId}`])).rows[0].n).toBe(1);
     expect(measured.body.measurement.squares).toBeGreaterThan(10);
 
     const catalog = await s.get(`/api/leads/${id}/catalog`);

@@ -41,7 +41,7 @@ The browser never computes a price. It sends selections; the API prices them aga
 
 ## Design decisions
 
-**Prices come from a bill of materials, not packages.** `src/pricing/engine.ts` turns squares, pitch, linear measurements and the questionnaire into material lines (shingles in whole bundles at 3 a square with a waste factor set by hips and valleys per square, 10/14/18% for shingle and 8/11/15% for metal), labor (installation per square by system and market, adders for 7/12 to 9/12 and 10/12-plus facets and for two- and three-story homes), tear-off and disposal per layer, a decking allowance from the soft-spot answer, materials tax and the permit. Money is integer cents, each line is rounded once, and the total is the sum of the rounded lines, so the screen, the PDF and the payment agree to the cent. A golden quote in `test/pricing.test.ts` fails the build when any change moves a price.
+**Prices come from a bill of materials, not packages.** `src/pricing/engine.ts` turns squares, pitch, linear measurements and the questionnaire into material lines (shingles in whole bundles at 3 a square with a waste factor set by hips and valleys per square, 10/14/18% for shingle and 8/11/15% for metal), labor (installation per square by system and market, adders for 7/12 to 9/12 and 10/12-plus facets and for two- and three-story homes), tear-off and disposal per layer, a decking allowance from the soft-spot answer, materials tax and the permit. Money is integer cents, each line is rounded once, and the total is the sum of the rounded lines, so the screen, the PDF and the payment agree to the cent. Golden quotes for three roofs in `test/pricing.test.ts` fail the build when any change moves a price.
 
 **Components describe how they are counted.** Each component in the price book declares its basis (squares, eaves and rakes, ridges and hips, valleys, pipe vents) and how much one unit covers (`src/pricing/types.ts`, `src/pricing/seedBook.ts`). A new component or a different roll size is a price-book edit, not a code change.
 
@@ -91,7 +91,7 @@ npm ci
 TEST_DATABASE_URL=postgres://roof:roof@localhost:5663/roof_test npm test
 ```
 
-The suite (66 tests) runs against a real Postgres and starts the API and the vendor stand-ins in process. It covers the bill of materials, labor, margin and rounding, the golden quote, warranty and availability rules, price-book validation, versioning and stale-draft refusal, the measurement estimates and the tolerance boundary, both endings of the verified-measurement check, duplicate, late and forged webhooks, a mismatched deposit, a tampered quote, an expired price hold, the outbox's retries, rollback and concurrent workers, the contract PDFs, and the preview compositing.
+The suite (67 tests) runs against a real Postgres and starts the API and the vendor stand-ins in process. It covers the bill of materials, labor, margin and rounding, the golden quotes, warranty and availability rules, price-book validation, versioning and stale-draft refusal, the measurement estimates and the tolerance boundary, both endings of the verified-measurement check, duplicate, late and forged webhooks, a mismatched deposit, a tampered quote, an expired price hold, the outbox's retries, rollback and concurrent workers, the contract PDFs, and the preview compositing.
 
 ## Layout
 
